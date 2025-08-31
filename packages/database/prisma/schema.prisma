@@ -1,0 +1,221 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Profile (extends Clerk user data)
+model UserProfile {
+  id           String      @id @default(cuid())
+  clerkId      String      @unique
+  company      String
+  industry     String
+  businessSize BusinessSize
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  
+  // Relations
+  preferences UserPreferences?
+  strategies  MarketingStrategy[]
+  
+  @@map("user_profiles")
+}
+
+model UserPreferences {
+  id            String      @id @default(cuid())
+  userId        String      @unique
+  notifications Boolean     @default(true)
+  theme         Theme       @default(light)
+  language      String      @default("en")
+  timezone      String      @default("UTC")
+  
+  // Relations
+  user UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("user_preferences")
+}
+
+// Marketing Strategy
+model MarketingStrategy {
+  id          String         @id @default(cuid())
+  userId      String
+  title       String
+  description String
+  status      StrategyStatus @default(draft)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  
+  // JSON fields for complex data
+  targetAudience Json // TargetAudience type
+  budget         Json // Budget type
+  timeline       Json // Timeline type
+  
+  // Relations
+  user      UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goals     Goal[]
+  tactics   Tactic[]
+  campaigns Campaign[]
+  
+  @@map("marketing_strategies")
+}
+
+model Goal {
+  id          String   @id @default(cuid())
+  strategyId  String
+  title       String
+  description String
+  target      Float
+  metric      String
+  deadline    DateTime
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  strategy MarketingStrategy @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  
+  @@map("goals")
+}
+
+model Tactic {
+  id          String   @id @default(cuid())
+  strategyId  String
+  name        String
+  description String
+  channels    String[] // Array of channel names
+  budget      Float
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  strategy MarketingStrategy @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  
+  @@map("tactics")
+}
+
+// Campaign Management
+model Campaign {
+  id         String        @id @default(cuid())
+  strategyId String
+  name       String
+  type       CampaignType
+  objectives String[]      // Array of objective strings
+  budget     Float
+  startDate  DateTime
+  endDate    DateTime
+  status     CampaignStatus @default(draft)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  
+  // Relations
+  strategy MarketingStrategy @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  metrics  CampaignMetrics?
+  content  Content[]
+  
+  @@map("campaigns")
+}
+
+model CampaignMetrics {
+  id          String   @id @default(cuid())
+  campaignId  String   @unique
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  conversions Int      @default(0)
+  cost        Float    @default(0)
+  roi         Float    @default(0)
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  
+  @@map("campaign_metrics")
+}
+
+// Content Management
+model Content {
+  id         String        @id @default(cuid())
+  campaignId String?
+  title      String
+  type       ContentType
+  content    String        @db.Text
+  status     ContentStatus @default(draft)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  
+  // JSON fields for complex data
+  metadata Json // ContentMetadata type
+  
+  // Relations
+  campaign    Campaign?          @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  performance ContentPerformance?
+  
+  @@map("content")
+}
+
+model ContentPerformance {
+  id          String   @id @default(cuid())
+  contentId   String   @unique
+  views       Int      @default(0)
+  engagement  Int      @default(0)
+  shares      Int      @default(0)
+  conversions Int      @default(0)
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  content Content @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  
+  @@map("content_performance")
+}
+
+// Enums
+enum BusinessSize {
+  startup
+  small
+  medium
+  enterprise
+}
+
+enum Theme {
+  light
+  dark
+}
+
+enum StrategyStatus {
+  draft
+  active
+  completed
+}
+
+enum CampaignType {
+  social
+  email
+  content
+  paid
+}
+
+enum CampaignStatus {
+  draft
+  active
+  paused
+  completed
+}
+
+enum ContentType {
+  blog
+  social
+  email
+  video
+  infographic
+}
+
+enum ContentStatus {
+  draft
+  published
+  archived
+}
